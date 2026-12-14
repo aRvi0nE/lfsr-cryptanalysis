@@ -1,0 +1,21 @@
+
+# Original and generated test files
+*.pdf
+*.bin
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+.venv/
+venv/
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Environment variables
+.env
+
+results/
