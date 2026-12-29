@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lfsr-breaker"
+version = "0.1.0"
+description = "Educational study of the weaknesses of single-LFSR stream ciphers"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy",
+    "pandas",
+    "numba",
+    "matplotlib",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

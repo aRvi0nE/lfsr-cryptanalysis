@@ -1,43 +1,68 @@
 import numpy as np
 
-from pathlib import Path
-from numpy.lib.stride_tricks import sliding_window_view
+
+def rref(A, b):
+
+    rows, cols = A.shape
+    M = np.column_stack((A, b)).astype(np.uint8)
+
+    rank = 0
+    pivot_cols = []
+
+    for col in range(cols):
+
+        candidates = np.flatnonzero(M[rank:, col])
+
+        if candidates.size == 0:
+            continue
+
+        pivot = rank + candidates[0]
+
+        M[[rank, pivot]] = M[[pivot, rank]]
+
+        mask = M[:, col] == 1
+        mask[rank] = False
+
+        M[mask] ^= M[rank]
+
+        pivot_cols.append(col)
+        rank += 1
+
+    inconsistent = (
+        ~M[:, :-1].any(axis=1) &
+        (M[:, -1] == 1)
+    ).any()
+
+    return M, np.array(pivot_cols, dtype=int), inconsistent
 
 
-def bytes_to_bits(data):
-    return np.unpackbits(
-        np.frombuffer(data, dtype=np.uint8)
-    )
+def particular_solution(M, pivot_cols):
+
+    cols = M.shape[1] - 1
+    rank = len(pivot_cols)
+
+    particular = np.zeros(cols, dtype=np.uint8)
+
+    particular[pivot_cols] = M[:rank, -1]
+
+    return particular
 
 
-def extract_keystream(ciphertext):
-    header = np.frombuffer(b"%PDF-", dtype=np.uint8)
+def nullspace(M, pivot_cols):
 
-    encrypted_header = np.frombuffer(
-        ciphertext[:len(header)],
-        dtype=np.uint8
-    )
+    cols = M.shape[1] - 1
+    rank = len(pivot_cols)
 
-    return np.unpackbits(encrypted_header ^ header)
+    free_cols = np.setdiff1d(np.arange(cols), pivot_cols)
+    d = len(free_cols)
 
-def build_system(keystream, L):
-    windows = sliding_window_view(keystream, L + 1)
+    basis = np.zeros((d, cols), dtype=np.uint8)
 
-    A = windows[:, :-1]
-    b = windows[:, -1]
+    basis[:, free_cols] = np.eye(d, dtype=np.uint8)
+    basis[:, pivot_cols] = M[:rank, free_cols].T
 
-    return A, b
+    return basis
 
-def build_systems(keystreams, L):
-
-    windows = sliding_window_view(
-        keystreams, L + 1, axis=1
-    )
-
-    A = windows[:, :, :-1]
-    b = windows[:, :, -1]
-
-    return A, b
 
 def solve_gf2(A, b):
     rows, cols = A.shape
@@ -144,61 +169,33 @@ def solve_gf2_batch(A, b):
 
     return coefficients, rank, unique
 
-def reconstruct_lfsr(keystream):
-    N = keystream.size
-
-    for L in range(1, N // 2 + 1):
-        A, b = build_system(keystream, L)
-
-        coefficients, rank = solve_gf2(A, b)
-
-        if coefficients is not None:
-            return L, coefficients
-
-    return None, None
-
-def validate_recurrence(keystream, coefficients):
-    L = coefficients.size
-
-    A, b = build_system(keystream, L)
-
-    predicted = (A @ coefficients) % 2
-
-    return np.array_equal(predicted, b)
-
-def measure_reconstruction(keystream):
-    N = keystream.size
-
-    for n in range(2, N + 1):
-        L, coefficients = reconstruct_lfsr(
-            keystream[:n]
-        )
-
-        if coefficients is None:
-            continue
-
-        if validate_recurrence(keystream, coefficients):
-            return n, L, coefficients
-
-    return None, None, None
-
-
-
 
 if __name__ == "__main__":
-    ciphertext = Path("encrypted.bin").read_bytes()
 
-    keystream = extract_keystream(ciphertext)
+    A = np.array([
+        [1, 1, 1],
+        [0, 1, 1]
+    ], dtype=np.uint8)
 
-    n, L, coefficients = measure_reconstruction(keystream)
+    b = np.array([1, 0], dtype=np.uint8)
 
-    if coefficients is None:
-        print("Insufficient information.")
+    M, pivot_cols, inconsistent = rref(A, b)
 
-    else:
-        print("Linear complexity:", L)
-        print("Coefficients:", coefficients)
-        print("Initial state:", keystream[:L])
-        print("Reconstruction bits:", n)
-        print("Validation bits:", keystream.size - n)
-        print("Total observed bits:", keystream.size)
+    print(M)
+    print("Pivot columns:", pivot_cols)
+    print("Inconsistent:", inconsistent)
+
+    if not inconsistent:
+        particular = particular_solution(M, pivot_cols)
+
+        print("Particular solution:", particular)
+
+        assert np.array_equal((A @ particular) % 2, b)
+
+
+    basis = nullspace(M, pivot_cols)
+
+    print("Null-space basis:")
+    print(basis)
+
+    assert np.all((A @ basis.T) % 2 == 0)

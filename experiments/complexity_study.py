@@ -1,4 +1,3 @@
-
 import numpy as np
 
 
@@ -66,10 +65,10 @@ def generate_keystreams(coefficients, states, N=40):
 
 if __name__ == "__main__":
 
-    from gaussian_attack import build_systems
-    from gaussian_attack import solve_gf2_batch
+    from lfsr_breaker.attacks.gaussian_attack import build_systems
+    from lfsr_breaker.gf2 import solve_gf2_batch
     from time import perf_counter
-    from pathlib import Path
+    from lfsr_breaker.paths import RESULTS_DIR, COMPLEXITY_CSV
     import pandas as pd
 
     results = []
@@ -120,9 +119,9 @@ if __name__ == "__main__":
 
     df = pd.concat(results, ignore_index=True)
 
-    Path("results").mkdir(exist_ok=True)
+    RESULTS_DIR.mkdir(exist_ok=True)
 
     df.to_csv(
-        "results/complexity_study.csv",
+        COMPLEXITY_CSV,
         index=False
     )
