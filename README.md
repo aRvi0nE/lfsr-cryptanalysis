@@ -27,7 +27,7 @@ The study demonstrates the difference between nominal register size, effective s
 
 The project addresses four questions:
 
-1. How often does a nominally $n$-bit LFSR generate a sequence with linear complexity $L<n$?
+1. How often does a nominally $`n`$-bit LFSR generate a sequence with linear complexity $`L\lt n`$?
 2. What can be determined from the finite keystream prefix associated with a predictable file header?
 3. When the recurrence equations admit multiple solutions, how do register size and a fixed search budget affect exact plaintext recovery?
 4. How does a heuristic acceptance threshold affect erroneous acceptance and search time?
@@ -44,65 +44,65 @@ The original file is available to the simulation harness solely to create contro
 
 ### 2.1 Linear feedback shift registers
 
-Consider a binary register of nominal length $n$, with initial state
+Consider a binary register of nominal length $`n`$, with initial state
 
-$$
+```math
 \mathbf{s}_0=(s_0,s_1,\ldots,s_{n-1})
-$$
+```
 
-and feedback coefficients $\mathbf{c}=(c_0,\ldots,c_{n-1})$. All entries belong to $\mathrm{GF}(2)=\{0,1\}$, where addition is XOR and multiplication of individual bits is AND.
+and feedback coefficients $`\mathbf{c}=(c_0,\ldots,c_{n-1})`$. All entries belong to $`\mathrm{GF}(2)=\lbrace 0,1\rbrace`$, where addition is XOR and multiplication of individual bits is AND.
 
 With the convention used in this implementation, the first state bit is emitted at each clock, the state shifts, and the next bit is the linear feedback:
 
-$$
+```math
 s_{t+n}=\bigoplus_{j=0}^{n-1} c_j s_{t+j}.
-$$
+```
 
 The corresponding characteristic polynomial is
 
-$$
+```math
 f(x)=x^n+\sum_{j=0}^{n-1}c_jx^j.
-$$
+```
 
 This project allows all binary coefficient configurations, including those with zero constant term. The initial state, however, must be nonzero. The illustrative cipher is not restricted to primitive polynomials or maximal-period sequences.
 
-For encryption, the output bits are packed into bytes, most significant bit first. If $P$ is the plaintext, $K$ the keystream and $C$ the ciphertext, then
+For encryption, the output bits are packed into bytes, most significant bit first. If $`P`$ is the plaintext, $`K`$ the keystream and $`C`$ the ciphertext, then
 
-$$
+```math
 C=P\oplus K,\qquad P=C\oplus K.
-$$
+```
 
 Applying the same keystream twice therefore recovers the original data. Correct implementation of that operation does not imply cryptographic security.
 
 ### 2.2 Linear complexity and finite observations
 
-The **linear complexity** $L$ of an infinite binary sequence is the length of the shortest LFSR capable of producing it. It is a property of the sequence, not necessarily of its generating hardware configuration.
+The **linear complexity** $`L`$ of an infinite binary sequence is the length of the shortest LFSR capable of producing it. It is a property of the sequence, not necessarily of its generating hardware configuration.
 
-For a sequence produced by an $n$-bit register, $L\le n$. Classical shift-register synthesis theory establishes that a sufficient prefix of a sequence of complexity $L$ determines its minimal recurrence; $2L$ consecutive bits suffice under the noiseless sequence model [1].
+For a sequence produced by an $`n`$-bit register, $`L\le n`$. Classical shift-register synthesis theory establishes that a sufficient prefix of a sequence of complexity $`L`$ determines its minimal recurrence; $`2L`$ consecutive bits suffice under the noiseless sequence model [1].
 
 The implementation constructs a system of linear recurrence equations from consecutive inferred keystream bits and solves it over GF(2). Gaussian elimination determines the rank and, where unique, the recurrence coefficients. If the true complexity does not exceed 20, the 40-bit header prefix contains enough bits for minimal recurrence reconstruction in principle. A recurrence fitted to a finite prefix does not by itself prove that it extrapolates correctly when the true complexity is unknown and may exceed this bound.
 
 ### 2.3 Underdetermined systems
 
-Let $A\mathbf{c}=\mathbf{b}$ be a consistent recurrence system over GF(2). If $r=\operatorname{rank}(A)$, then the rank–nullity theorem gives
+Let $`A\mathbf{c}=\mathbf{b}`$ be a consistent recurrence system over GF(2). If $`r=\mathrm{rank}(A)`$, then the rank–nullity theorem gives
 
-$$
+```math
 d=\dim\ker(A)=n-r.
-$$
+```
 
 The solutions form an affine space:
 
-$$
-\left\{\mathbf{c}_p+\mathbf{v}:\mathbf{v}\in\ker(A)\right\},
-$$
+```math
+\left\lbrace \mathbf{c}_p+\mathbf{v}:\mathbf{v}\in\ker(A)\right\rbrace,
+```
 
-where $\mathbf{c}_p$ is one particular solution. Its cardinality is
+where $`\mathbf{c}_p`$ is one particular solution. Its cardinality is
 
-$$
+```math
 M=2^d.
-$$
+```
 
-This distinguishes **information determined by the observations** from the remaining uncertainty. In the 40-bit experiment, there are $40-n$ recurrence equations at a given nominal register length. In the full-row-rank case, their nullity is $2n-40$ for $n>20$. Rank deficiencies can increase it further.
+This distinguishes **information determined by the observations** from the remaining uncertainty. In the 40-bit experiment, there are $`40-n`$ recurrence equations at a given nominal register length. In the full-row-rank case, their nullity is $`2n-40`$ for $`n\gt 20`$. Rank deficiencies can increase it further.
 
 The project studies the empirical behavior of this solution space under bounded sampling and heuristic PDF validation. It does not claim that a compatible coefficient vector is necessarily the original vector: distinct feedback configurations may generate identical sequences.
 
@@ -133,60 +133,60 @@ The linear-complexity experiment operates on batches of register configurations.
 
 The first experiment isolates the sequence properties of the LFSR without encrypting a file.
 
-- Register lengths: $n=2,3,\ldots,20$.
-- Coefficients: uniformly sampled from the $2^n$ possible vectors.
-- Initial states: uniformly sampled from the $2^n-1$ nonzero vectors.
-- For $n=2$–$6$, all coefficient/state pairs are enumerated.
-- For $n=7$–$20$, 10,000 independent draws per length are made, with replacement.
+- Register lengths: $`n=2,3,\ldots,20`$.
+- Coefficients: uniformly sampled from the $`2^n`$ possible vectors.
+- Initial states: uniformly sampled from the $`2^n-1`$ nonzero vectors.
+- For $`n=2`$–$`6`$, all coefficient/state pairs are enumerated.
+- For $`n=7`$–$`20`$, 10,000 independent draws per length are made, with replacement.
 - Random-number generator seed: 42.
 - Observations per configuration: 40 generated bits.
 - Total configurations evaluated: **145,332**.
 
-The batched recurrence matrix has $n$ columns and $40-n$ rows. Because at least $2n$ bits are observed for every tested $n$, its rank determines the effective sequence complexity $L$. Unique solutions are also checked against the generating coefficients.
+The batched recurrence matrix has $`n`$ columns and $`40-n`$ rows. Because at least $`2n`$ bits are observed for every tested $`n`$, its rank determines the effective sequence complexity $`L`$. Unique solutions are also checked against the generating coefficients.
 
 Three statistics summarize the results:
 
-$$
-D=n-L,\qquad R=\frac{n-L}{n},\qquad I=\mathbf{1}_{L<n}.
-$$
+```math
+D=n-L,\qquad R=\frac{n-L}{n},\qquad I=\mathbf{1}_{L\lt n}.
+```
 
-Here $D$ is the absolute complexity deficit, $R$ the fractional reduction and $I$ an indicator of any reduction.
+Here $`D`$ is the absolute complexity deficit, $`R`$ the fractional reduction and $`I`$ an indicator of any reduction.
 
 ### 4.2 Exact distribution for the sampling model
 
-The observed behavior can be explained by counting recurrence representations. The number of nominal order-$n$ configurations considered by the experiment is
+The observed behavior can be explained by counting recurrence representations. The number of nominal order-$`n`$ configurations considered by the experiment is
 
-$$
+```math
 N_n=2^n(2^n-1).
-$$
+```
 
-Let $S_\ell$ denote the number of distinct nonzero infinite binary sequences of minimal linear complexity $\ell$. Every such sequence has a unique minimal monic recurrence polynomial. It can be represented at order $n\ge\ell$ by any monic multiple of that polynomial of degree $n$, giving $2^{n-\ell}$ representations; its first $n$ bits fix the corresponding initial state.
+Let $`S_\ell`$ denote the number of distinct nonzero infinite binary sequences of minimal linear complexity $`\ell`$. Every such sequence has a unique minimal monic recurrence polynomial. It can be represented at order $`n\ge\ell`$ by any monic multiple of that polynomial of degree $`n`$, giving $`2^{n-\ell}`$ representations; its first $`n`$ bits fix the corresponding initial state.
 
 Therefore,
 
-$$
+```math
 2^n(2^n-1)=\sum_{\ell=1}^{n} S_\ell\,2^{n-\ell}.
-$$
+```
 
-Dividing by $2^n$ and subtracting the analogous equation at order $n-1$ yields $S_\ell=2^{2\ell-1}$. The probability distribution induced by uniform coefficient/state configurations is thus
+Dividing by $`2^n`$ and subtracting the analogous equation at order $`n-1`$ yields $`S_\ell=2^{2\ell-1}`$. The probability distribution induced by uniform coefficient/state configurations is thus
 
-$$
+```math
 \boxed{\Pr(L=\ell\mid n)=\frac{2^{\ell-1}}{2^n-1},\qquad 1\le\ell\le n.}
-$$
+```
 
 The probability of reduced complexity is
 
-$$
-\Pr(L<n\mid n)=\frac{2^{n-1}-1}{2^n-1}\xrightarrow[n\to\infty]{}\frac12.
-$$
+```math
+\Pr(L\lt n\mid n)=\frac{2^{n-1}-1}{2^n-1}\xrightarrow[n\to\infty]{}\frac{1}{2}.
+```
 
 The mean absolute deficit is
 
-$$
-\mathbb E[n-L\mid n]=1-\frac{n}{2^n-1}\xrightarrow[n\to\infty]{}1,
-$$
+```math
+\mathbb{E}[n-L\mid n]=1-\frac{n}{2^n-1}\xrightarrow[n\to\infty]{}1,
+```
 
-and the expected fractional reduction is $\mathbb E[n-L\mid n]/n$, approaching $1/n$.
+and the expected fractional reduction is $`\mathbb{E}[n-L\mid n]/n`$, approaching $`1/n`$.
 
 These expressions apply specifically to the unrestricted coefficient and nonzero-state distribution defined above. They are not the complexity distribution of a uniformly random binary string, nor the distribution obtained by restricting the polynomial to primitive choices.
 
@@ -196,7 +196,7 @@ These expressions apply specifically to the unrestricted coefficient and nonzero
 
 *Figure 1. The black points are measured values; the gray curves are the exact expectations for the experiment's sampling model. The left panel gives absolute complexity loss in bits; the right panel gives the fraction of configurations with any reduction.*
 
-| Register length $n$ | Configurations | Mean $L$ | $L<n$ | Mean relative reduction |
+| Register length $`n`$ | Configurations | Mean $`L`$ | $`L\lt n`$ | Mean relative reduction |
 | ---: | ---: | ---: | ---: | ---: |
 | 2 | 12 | 1.667 | 33.33% | 16.67% |
 | 3 | 56 | 2.429 | 42.86% | 19.05% |
@@ -233,9 +233,9 @@ The second experiment investigates whether structural validation of candidate pl
 
 The recorded public test PDF was the 2023 update of NIST FIPS 197, *Advanced Encryption Standard (AES)* [3]. It is used solely as a file-format test specimen; the LFSR implementation does not implement AES.
 
-Candidate plaintext is assigned a score equal to the number of distinct matching strings in a 35-entry dictionary of raw PDF structural keywords. The acceptance threshold $T$ specifies the minimum score. The original test PDF contains 27 of the dictionary entries. The score is a heuristic rather than a PDF parser or integrity test.
+Candidate plaintext is assigned a score equal to the number of distinct matching strings in a 35-entry dictionary of raw PDF structural keywords. The acceptance threshold $`T`$ specifies the minimum score. The original test PDF contains 27 of the dictionary entries. The score is a heuristic rather than a PDF parser or integrity test.
 
-The pilot used $n=24$, 100 independently sampled configurations, thresholds 1–27 and randomized candidate order. All 100 configurations had nullity 8 (256 candidates). Every recovered file was validated by exact comparison with the original.
+The pilot used $`n=24`$, 100 independently sampled configurations, thresholds 1–27 and randomized candidate order. All 100 configurations had nullity 8 (256 candidates). Every recovered file was validated by exact comparison with the original.
 
 | Threshold | Correct | False acceptance | No acceptance | Mean attempts | Mean search time |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -273,17 +273,17 @@ Candidate order is randomized, with sampling without replacement bounded by the 
 
 The recorded search elapsed time is measured inside the threshold evaluator. It includes candidate decryption and keyword scoring, but excludes PDF loading, ciphertext construction, reconstruction-system preparation and candidate generation. The parallel implementation warms Numba before running the trials.
 
-For any fixed $n$ and $T$, let $N$ be the number of trials, $N_c$ correct recoveries and $N_f$ incorrect acceptances. The metrics are
+For any fixed $`n`$ and $`T`$, let $`N`$ be the number of trials, $`N_c`$ correct recoveries and $`N_f`$ incorrect acceptances. The metrics are
 
-$$
+```math
 \text{Recovery rate}=\frac{N_c}{N},\qquad
 \text{Failure rate}=1-\frac{N_c}{N},
-$$
+```
 
-$$
+```math
 \text{False acceptance per trial}=\frac{N_f}{N},\qquad
 \text{False discovery proportion}=\frac{N_f}{N_c+N_f}.
-$$
+```
 
 The final quantity is undefined when no candidate is accepted. A failed trial includes either false acceptance or no acceptance within the candidate budget; it must not be interpreted as proof that no correct solution exists.
 
@@ -293,11 +293,11 @@ The final quantity is undefined when no candidate is accepted. A failed trial in
 
 *Figure 2. Recovery at threshold 2 versus nominal register length. Black markers show the measured rates; the shaded region gives pointwise 95% Wilson binomial confidence intervals; the dashed curve shows a hypothetical single-valid-candidate model averaged over the actual trial budgets and solution-space sizes.*
 
-If a trial has exactly one valid coefficient vector among $M$ candidates and samples $B$ of them uniformly without replacement, the probability of including it is $B/M$ (with $B\le M$). This is the reference model in the figure, not an assertion that every trial has a unique plaintext-equivalent representation.
+If a trial has exactly one valid coefficient vector among $`M`$ candidates and samples $`B`$ of them uniformly without replacement, the probability of including it is $`B/M`$ (with $`B\le M`$). This is the reference model in the figure, not an assertion that every trial has a unique plaintext-equivalent representation.
 
 For all lengths 23–32, the recorded recurrence matrices have full row rank. Some configurations at lengths 21 and 22 exhibit lower rank. Consequently the reference curve is computed from each trial's actual candidate budget and solution-space size, rather than assuming full row rank for every trial.
 
-| Length | Correct / 150, $T=2$ | Recovery rate | Single-candidate model | Mean search time, $T=2$ |
+| Length | Correct / 150, $`T=2`$ | Recovery rate | Single-candidate model | Mean search time, $`T=2`$ |
 | ---: | ---: | ---: | ---: | ---: |
 | 21 | 150 | 100.00% | 99.50% | 0.098 s |
 | 22 | 150 | 100.00% | 100.00% | 0.390 s |
@@ -340,7 +340,7 @@ There were 3,769,881 candidate evaluations reported at the highest threshold ove
 
 The two denominators answer different questions. At large register lengths, correct recovery becomes uncommon, so even relatively few false acceptances can constitute a large fraction of all accepted results.
 
-| Length | Correct at $T=1$ | False acceptances at $T=1$ | False acceptance / all trials | False discovery / accepted trials |
+| Length | Correct at $`T=1`$ | False acceptances at $`T=1`$ | False acceptance / all trials | False discovery / accepted trials |
 | ---: | ---: | ---: | ---: | ---: |
 | 21 | 150 | 0 | 0.00% | 0.00% |
 | 22 | 150 | 0 | 0.00% | 0.00% |
@@ -355,7 +355,7 @@ The two denominators answer different questions. At large register lengths, corr
 | 31 | 1 | 3 | 2.00% | 75.00% |
 | 32 | 0 | 5 | 3.33% | 100.00% |
 
-*All rows have 150 trials. Counts at $T=2$ are in the recovery table above; there were no observed false acceptances at that threshold.*
+*All rows have 150 trials. Counts at $`T=2`$ are in the recovery table above; there were no observed false acceptances at that threshold.*
 
 For example, at length 29 the threshold of one incorrectly accepts 12 of 150 trials (8%). However, only 19 trials accept any candidate, of which 12 are wrong (63.16%). At length 32, all five acceptances at threshold one are false. This distinction is crucial: a low unconditional false-acceptance rate does not necessarily mean that an accepted result is trustworthy.
 
